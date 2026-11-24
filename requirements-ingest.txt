@@ -1,0 +1,3 @@
+# Laptop-only ingestion. Docling stays out of the runtime image to keep it small.
+-r requirements-runtime.txt
+docling

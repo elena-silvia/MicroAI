@@ -1,0 +1,23 @@
+# Secrets
+.env
+
+# Vendor PDFs are never committed (see data/sources.yaml for links)
+data/raw/*
+!data/raw/.gitkeep
+*.pdf
+
+# Intermediate parser output (re-creatable)
+data/parsed/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

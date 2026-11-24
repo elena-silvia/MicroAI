@@ -1,0 +1,9 @@
+[project]
+name = "microai"
+version = "0.1.0"
+description = "An AI agent that helps engineers read microcontroller datasheets (ESP32-S3, NXP LPC55S69)."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

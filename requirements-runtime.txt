@@ -1,0 +1,6 @@
+# Runtime image (Docker / Hugging Face Space). Versions are pinned in step 7
+# after confirming the APIs against each library's docs.
+google-adk
+qdrant-client
+fastembed
+pyyaml
