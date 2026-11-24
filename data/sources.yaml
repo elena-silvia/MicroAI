@@ -1,0 +1,85 @@
+# Document registry (plan part 1).
+# PDFs are never committed: they live in data/raw/ (git-ignored).
+# Filenames are the vendors' original names; the version is recorded in `revision`.
+# `python -m ingest.download` fetches missing files and verifies every checksum.
+#
+# status:
+#   ready   - URL and sha256 known; file can be fetched and verified
+#   todo    - document still to be obtained (sha256 filled in once downloaded)
+# manual: true  - the vendor site may block scripted downloads; download in a
+#                 browser and save to data/raw/<filename>, then run the verifier.
+
+documents:
+  - id: esp32s3-ds
+    vendor: espressif
+    part: ESP32-S3
+    doc_type: datasheet
+    revision: "v2.2"
+    url: https://www.espressif.com/documentation/esp32-s3_datasheet_en.pdf
+    filename: esp32-s3_datasheet_en.pdf
+    sha256: 2d5a7cb7fd559d8d972bd88db32669c0196d23f22d7afaafb0f63d099b589a3f
+    pages: 87
+    status: ready
+
+  - id: lpc55s6x-ds
+    vendor: nxp
+    part: LPC55S69
+    doc_type: datasheet
+    revision: "Rev. 2.5"
+    url: https://www.nxp.com/docs/en/data-sheet/LPC55S6x.pdf
+    filename: LPC55S6x.pdf
+    sha256: 9ec53e8300e4bd140f0602b7ae925a2d5a4a1e8c716891564a2291290fb1dd0e
+    pages: 135
+    status: ready
+    manual: true
+
+  # --- Reference manuals and errata (registers live in the reference manuals) ---
+
+  - id: esp32s3-errata
+    vendor: espressif
+    part: ESP32-S3
+    doc_type: errata
+    revision: "v1.3"   # PDF generated 2026-11-17; the "latest" URL may serve a newer file later
+    url: https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32s3/esp-chip-errata-en-master-esp32s3.pdf
+    filename: esp-chip-errata-en-master-esp32s3.pdf
+    sha256: cda2605ee6273aa96927f78df1670f771d4687ebecd03b6081f1f79a3e74abc3
+    pages: 15
+    status: ready
+    manual: true
+
+  - id: lpc55s6x-errata
+    vendor: nxp
+    part: LPC55S69
+    doc_type: errata
+    revision: "Rev. 2.8"
+    url: https://www.nxp.com/docs/en/nxp/errata/LPC55S6x_ES.pdf
+    filename: LPC55S6x_ES.pdf
+    sha256: 6793bac252ec9ad265a877b6da1906d2ef4329468a5ff0d249dba519d95eaeb1
+    pages: 25
+    status: ready
+    manual: true
+
+  - id: esp32s3-trm
+    vendor: espressif
+    part: ESP32-S3
+    doc_type: reference_manual
+    revision: "v1.8"
+    url: https://www.espressif.com/sites/default/files/documentation/esp32-s3_technical_reference_manual_en.pdf   # unverified link; file checksum is authoritative
+    filename: esp32-s3_technical_reference_manual_en.pdf
+    sha256: 4484bf8a69035ec42a731c58c64ada6fbd1f1618c5559409f134d9ea083f444f
+    pages: 1531
+    status: ready
+    manual: true
+
+  - id: lpc55s6x-um
+    vendor: nxp
+    part: LPC55S69
+    doc_type: reference_manual
+    revision: "UM11126 Rev. 1.8 (24 Oct 2019)"   # check NXP for a newer revision
+    url: https://www.nxp.com/products/LPC55S6x   # Documentation tab, User Guide; may need a free NXP account
+    filename: NXP_LPC55S6x_UM.pdf
+    sha256: d4a1efda9176c52fedba81566260230fb6cfc1dc89a4cb9b40aa2651d711818d
+    pages: 1190
+    status: ready
+    manual: true
+    manual: true

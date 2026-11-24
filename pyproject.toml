@@ -7,3 +7,7 @@ requires-python = ">=3.11"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "integration: needs real Docling models and the PDFs in data/raw/ (laptop only); run with -m integration",
+]
+addopts = "-m 'not integration'"

@@ -1,0 +1,39 @@
+"""Probe (parsing): parse_page_range grammar. Every 'A-B' / 'A' with integers 0..6 is accepted iff
+1 <= A <= B (returning ints), and a set of malformed strings always raises ValueError.
+Exit 0 = correct, 1 = defect. No Docling conversion."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+try:
+    from ingest.parse import parse_page_range
+except ImportError as exc:
+    print(f"DEFECT: cannot import ingest.parse.parse_page_range: {exc}")
+    sys.exit(1)
+
+bad = []
+cases = [(f"{a}-{b}", a, b) for a in range(0, 7) for b in range(0, 7)] + [(f"{a}", a, a) for a in range(0, 7)]
+cases += [(f"  {a}-{b}\t", a, b) for a, b in ((1, 2), (4, 4))]
+for text, a, b in cases:
+    valid = 1 <= a <= b
+    try:
+        got = parse_page_range(text)
+    except ValueError:
+        if valid:
+            bad.append(f"{text!r} rejected")
+        continue
+    if not valid:
+        bad.append(f"{text!r} accepted as {got!r}")
+    elif got != (a, b) or not all(type(x) is int for x in got):
+        bad.append(f"{text!r} -> {got!r}")
+for text in ["", " ", "-", "--", "1--2", "-1-2", "1-2-", "1-2-3", "a", "1-b", "1,2", "1 2", "1.0-2", "1-2.5", "0x1-2"]:
+    try:
+        got = parse_page_range(text)
+        bad.append(f"{text!r} accepted as {got!r}")
+    except ValueError:
+        pass
+if bad:
+    print(f"DEFECT: {len(bad)} wrong: " + "; ".join(bad[:4]))
+    sys.exit(1)
+print(f"OK: {len(cases) + 15} page-range strings behave as specified")
+sys.exit(0)
