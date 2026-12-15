@@ -49,3 +49,33 @@ Ground-truth quality checks on real pages (needs models, excluded from the defau
 ```bash
 python -m pytest -m integration tests/test_parse_groundtruth.py
 ```
+
+## Chunking
+
+Turns parsed documents into search chunks. Pure JSON (no Docling needed), but token counts use the embedding model's tokenizer (`BAAI/bge-small-en-v1.5`, from `tokenizers`, installed with `fastembed`; downloaded on first use).
+
+```bash
+python -m ingest.chunk --parsed data/parsed/lpc55s6x-um__p630-650.json   # one file (repeatable)
+python -m ingest.chunk --all                                             # every data/parsed/*.json
+python -m ingest.chunk --all --max-tokens 512 --target-tokens 350       # the defaults
+```
+
+Outputs go to `data/chunks/<stem>.jsonl` (git-ignored), one chunk per line:
+- `chunk_type`: `text` (paragraphs packed toward `--target-tokens`), `table` (tables continued on the next page are merged) or `register` (one ESP-style register heading plus its field list, merged across pages; a field on a page below a register heading belongs to that register even when Docling's reading order puts it earlier)
+- tables and registers are written as lists, one self-contained line per row or field (the PDF's own text, reformatted only); a split piece repeats the caption or register heading on its first line and never splits a line:
+  - generic table: `- <Header>: <value>; <Header>: <value>` (empty cells omitted, a merged cell written once)
+  - register table (header has `Bit`/`Bits` and `Symbol`/`Name`): `- Bit <b>, <SYMBOL> (reset <r>): <description>. Value <v>: <text>.` (`Bits` for ranges), reserved bits `- Bit <b>: Reserved. ...`
+  - ESP register fields: `- <FIELD_NAME> (<ACCESS>): <description>`, one line per field even when Docling merged several fields into one item
+- metadata for filters and citations: `doc_id`, `vendor`, `part`, `doc_type`, `revision`, `page_start`/`page_end`, `section_path` (rebuilt from heading numbers), `table_id`, `register_name`/`register_address`, `source_sha256`, `parser_version`
+- `embed_text` = breadcrumb (`<part> › <doc_type> › <section path>`) + newline + `text`; `n_tokens` counts `embed_text`
+
+Noise is removed before chunking: page headers/footers, running headers, continuation markers, vendor boilerplate, captionless pictures, diagram text and register bit-grid tables (bit positions 0–63 in descending order over a reset-value row). A running header is the same text on 3+ pages that sits at the top or bottom edge of every one of those pages, is not inside a register block or list, and is not a numbered heading, register heading or table/figure caption. `chunk_file` reports how many were dropped in `stats['dropped_running_headers']`.
+
+Every chunk has `n_tokens <= --max-tokens`, except a single row, sentence or field that alone is bigger: it is emitted alone with `oversize: true` and counted in the report line (`... oversize=K -> <path>`). Check that count before indexing.
+
+Sample checks on the git-ignored parsed samples, and the real-tokenizer check (needs the tokenizer download):
+
+```bash
+python -m pytest -m samples
+python -m pytest -m integration tests/test_chunk_samples.py
+```

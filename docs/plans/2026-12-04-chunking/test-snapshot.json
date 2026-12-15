@@ -1,0 +1,32 @@
+{
+  "files": {
+    "docs/plans/2026-12-04-chunking/plan.md": "19b39ebf21941a78e400c44977bb066b5b7db75bd6bfd54db2837a4e211567ff",
+    "docs/plans/DEV_PIPELINE.md": "dc3dffdb9b9f1b2d5f0db55b97903c4e9c88bdc905a47ea40779198f58eb44c8",
+    "docs/plans/_probes/chunking/probe_ac6_list_edges.py": "9354b6ec566d1090eef9a76417d7bbe01b56f9690956e1b828b697b7dfda41f2",
+    "docs/plans/_probes/chunking/probe_counter_return_contract.py": "74d49efb0a0070913c108448d53a03a37b190992fccc17e1acfd9a3132f8e774",
+    "docs/plans/_probes/chunking/probe_fix2_interactions.py": "682d506afec770405c544b04ff8bed33816f7f65b8d3cff737b4b66beb2cb036",
+    "docs/plans/_probes/chunking/probe_fix3_interactions.py": "cbdbe8e47426324091d684e9d96f09166d69bb4747a75a9385c780679f66a8f6",
+    "docs/plans/_probes/chunking/probe_fragment_geometry.py": "0cbb8f3b1efba9271ecf98efa71c63bf62b58992ebfb990743e3251ac13cc8ee",
+    "docs/plans/_probes/chunking/probe_import_light.py": "3959246f4714ddd959c8c25fb5777d3e68b0c9eeb3517752c85c0794d7c064c3",
+    "docs/plans/_probes/chunking/probe_l1_type_matrix.py": "f96553714e1510afe7a2b5869dff05639f4bd136e2eba2fec6e3ab18744d2227",
+    "docs/plans/_probes/chunking/probe_malformed_documents.py": "dbfae9b618fbee3585ebd5d57182799001c0e74029d5f32744cb2654c3485496",
+    "docs/plans/_probes/chunking/probe_page_citations.py": "616fb80f8ecd26a1c7ec41f999e247a3f9492f4912420f963ac1e92ca7d73819",
+    "docs/plans/_probes/chunking/probe_random_invariants.py": "349d96377212e3e56bdc735867dd27e5ab443bef78b1b108ee588e1c4b3b371b",
+    "docs/plans/_probes/chunking/probe_running_header_geometry.py": "adf17a880fea0bcd54fc6151c2f67a857722853a63a6dc9f8e75ef5915e04697",
+    "docs/plans/_probes/chunking/probe_section_paths_random.py": "2c51ab7759586a37b61ffbea10551d52bb1b333a8bde92505b0a5c54468ca843",
+    "docs/plans/_probes/chunking/probe_table_merge_matrix.py": "af9d70abf40411838959fd2290d0dee18cc1c4827cabeb8e45424d73b38100bb",
+    "docs/plans/_probes/parsing/probe_cli_edges.py": "0b8a2faa073001fc2e98de692ecc836522fc85d1c1cd762f58920cf433f6c681",
+    "docs/plans/_probes/parsing/probe_gates_before_convert.py": "775100828014441ebb712c839d520a0974f0bff1e2d3b7117eaeff4ac8eae38f",
+    "docs/plans/_probes/parsing/probe_id_lookup_exact.py": "56fc75ce49fcfec9dc432e0f678b1be4a0cf66d1e458473c25060a03345a4852",
+    "docs/plans/_probes/parsing/probe_import_light.py": "75b22c0a926f6a6c7ed1367c6f9f4a8629d136db235c5306b02e75db7e09f144",
+    "docs/plans/_probes/parsing/probe_json_wrapper_and_reruns.py": "e3a32304389e9acac6ce1b91bde7c5d2a862438583fbf17edc92da2330fb5aa8",
+    "docs/plans/_probes/parsing/probe_page_range_grammar.py": "2abd5b865055589c265c8497b0e08e29df186936a37a1f4210a4a970a566d940",
+    "docs/plans/_probes/parsing/probe_page_tuple_strict.py": "890604df7b49d4ca2fec3ce0c6fa5a1b2fc7d4ae3bbb20672a900935d634629c",
+    "docs/plans/_probes/parsing/probe_page_valid_paths_after_strict.py": "9df61460e044e1f0cc205a7fd952b880cefbb6a191c472eb93c5d46755ceebb9",
+    "docs/plans/pcheck.py": "1c6f487ea2e174d1ec908cd7fc047f84437a0848858965f905dd12d1cf9bcd80",
+    "pyproject.toml": "c1e81bebf742c4d9a78da4155e541920313ba41a248ef495b51ac0d76b990d6c",
+    "tests/test_chunk.py": "84bfdb38c95dd7b1135514ffbdc35cb22cb8e2cf35cf68cf8854598d28cc99e2",
+    "tests/test_chunk_samples.py": "28d3adc9aea6e8c2b048a69883662addadd17656730ad49ee6ce929ed238c7e7"
+  },
+  "lock_id": "9d0ea8b030f7"
+}

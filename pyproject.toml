@@ -9,5 +9,6 @@ testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
     "integration: needs real Docling models and the PDFs in data/raw/ (laptop only); run with -m integration",
+    "samples: needs the git-ignored parsed sample files in data/parsed/ (workspace + laptop); run with -m samples",
 ]
-addopts = "-m 'not integration'"
+addopts = "-m 'not integration and not samples'"

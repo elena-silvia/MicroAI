@@ -9,6 +9,9 @@ data/raw/*
 # Intermediate parser output (re-creatable)
 data/parsed/
 
+# Chunker output (re-creatable from data/parsed/)
+data/chunks/
+
 # Python
 __pycache__/
 *.py[cod]
