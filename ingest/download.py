@@ -21,7 +21,7 @@ SOURCES = ROOT / "data" / "sources.yaml"
 RAW_DIR = ROOT / "data" / "raw"
 
 REQUIRED_FIELDS = ("id", "vendor", "part", "doc_type", "filename", "status")
-DOC_TYPES = {"datasheet", "reference_manual", "errata", "app_note"}
+DOC_TYPES = {"datasheet", "reference_manual", "errata", "app_note", "svd"}
 STATUSES = {"ready", "todo"}
 
 

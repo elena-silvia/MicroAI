@@ -1,253 +1,122 @@
-"""Probe (chunking, lesson L1): every public argument on every entry path rejects the wrong type class with
-ValueError and never coerces (bool, float, str, None, bytes, Decimal, Fraction, complex, int subclass, nan/inf,
-0, negatives, target>max); valid edges (max=target=1, target==max, huge int, str/Path paths) work; the CLI
-rejects non-int budgets with a non-zero exit and writes nothing. Exit 0 = correct, 1 = defect."""
+"""Probe (registers, L1): every public argument of ingest.svd / ingest.registers refuses every wrong type class
+(bool-for-int, int-for-path, bytes, None, float, str-for-list, tuple-for-list, dict subclass items, Path in a
+str slot) with TypeError/ValueError (SvdError allowed for svd), never coerces, never writes output.
+Exit 0 = correct, 1 = defect."""
+import hashlib
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 try:
-    from ingest import chunk
-except Exception as exc:  # report a missing/broken module as a defect line, exit 1
-    print(f"DEFECT: cannot import ingest.chunk: {type(exc).__name__}: {str(exc)[:100]}")
+    import yaml
+    from ingest import registers, svd
+except Exception as exc:  # noqa: BLE001
+    print(f"DEFECT: cannot import: {type(exc).__name__}: {exc}")
     sys.exit(1)
 
-# ---- synthetic Docling-shaped builder (inlined so every locked probe is self-contained; no vendor text)
-import copy
+XML = """<?xml version="1.0" encoding="UTF-8"?>
+<device schemaVersion="1.1"><vendor>ACME</vendor><name>ACME1</name><version>7</version><description>d</description>
+<addressUnitBits>8</addressUnitBits><width>32</width><resetValue>0x0</resetValue><resetMask>0xFFFFFFFF</resetMask>
+<peripherals><peripheral><name>FOO0</name><description>p</description><groupName>FOO</groupName>
+<baseAddress>0x60000000</baseAddress><registers><register><name>CTRL</name><description>r</description>
+<addressOffset>0x0</addressOffset><size>0x20</size><fields><field><name>ENA</name><description>f</description>
+<bitOffset>0</bitOffset><bitWidth>1</bitWidth><access>read-write</access></field></fields></register></registers>
+</peripheral><peripheral derivedFrom="FOO0"><name>FOO1</name><description>p</description>
+<baseAddress>0x60010000</baseAddress></peripheral></peripherals></device>"""
 
-SOURCE = {"id": "acme-um", "vendor": "acme", "part": "ACME100", "doc_type": "reference_manual",
-          "revision": "Rev. 1", "filename": "acme_um.pdf", "sha256": "cd" * 32}
-PARSER = {"name": "docling", "version": "9.9.9", "settings": {}}
-SEP = " › "
-
-
-class Doc:
-    def __init__(self):
-        self.texts, self.tables, self.pictures, self.groups = [], [], [], []
-        self.body = {"self_ref": "#/body", "children": [], "content_layer": "body", "name": "_root_", "label": "unspecified"}
-
-    def _node(self, ref):
-        if ref == "#/body":
-            return self.body
-        _, kind, idx = ref.split("/")
-        return getattr(self, kind)[int(idx)]
-
-    def text(self, text, page, label="text", layer="body", parent="#/body"):
-        ref = f"#/texts/{len(self.texts)}"
-        item = {"self_ref": ref, "parent": {"$ref": parent}, "children": [], "content_layer": layer, "label": label,
-                "prov": [{"page_no": page, "bbox": {"l": 1, "t": 2, "r": 3, "b": 1, "coord_origin": "BOTTOMLEFT"},
-                          "charspan": [0, 0]}], "orig": text, "text": text}
-        if label == "section_header":
-            item["level"] = 1
-        self.texts.append(item)
-        self._node(parent)["children"].append({"$ref": ref})
-        return ref
-
-    def heading(self, text, page):
-        return self.text(text, page, label="section_header")
-
-    def group(self, label="list", parent="#/body"):
-        ref = f"#/groups/{len(self.groups)}"
-        self.groups.append({"self_ref": ref, "parent": {"$ref": parent}, "children": [], "content_layer": "body",
-                            "name": label, "label": label})
-        self._node(parent)["children"].append({"$ref": ref})
-        return ref
-
-    def table(self, rows, page, caption=None, header=True):
-        ref = f"#/tables/{len(self.tables)}"
-        cells, grid = [], []
-        for r, row in enumerate(rows):
-            gr = []
-            for c, t in enumerate(row):
-                cell = {"row_span": 1, "col_span": 1, "start_row_offset_idx": r, "end_row_offset_idx": r + 1,
-                        "start_col_offset_idx": c, "end_col_offset_idx": c + 1, "text": t,
-                        "column_header": bool(header and r == 0), "row_header": False, "row_section": False}
-                cells.append(cell)
-                gr.append(cell)
-            grid.append(gr)
-        self.tables.append({"self_ref": ref, "parent": {"$ref": "#/body"}, "children": [], "content_layer": "body",
-                            "label": "table", "prov": [{"page_no": page, "bbox": {}, "charspan": [0, 0]}],
-                            "captions": [], "references": [], "footnotes": [],
-                            "data": {"table_cells": cells, "num_rows": len(rows), "num_cols": len(rows[0]), "grid": grid}})
-        self.body["children"].append({"$ref": ref})
-        if caption is not None:
-            cap = self.text(caption, page, label="caption", parent=ref)
-            self.tables[-1]["captions"].append({"$ref": cap})
-        return ref
-
-    def picture(self, page, children=(), caption=None):
-        ref = f"#/pictures/{len(self.pictures)}"
-        self.pictures.append({"self_ref": ref, "parent": {"$ref": "#/body"}, "children": [], "content_layer": "body",
-                              "label": "picture", "prov": [{"page_no": page, "bbox": {}, "charspan": [0, 0]}],
-                              "captions": []})
-        self.body["children"].append({"$ref": ref})
-        for ch in children:
-            self.text(ch, page, parent=ref)
-        if caption is not None:
-            cap = self.text(caption, page, label="caption", parent=ref)
-            self.pictures[-1]["captions"].append({"$ref": cap})
-        return ref
-
-    def wrapper(self):
-        doc = {"schema_name": "DoclingDocument", "version": "1.12.0", "name": "acme",
-               "furniture": {"self_ref": "#/furniture", "children": []}, "body": self.body, "groups": self.groups,
-               "texts": self.texts, "pictures": self.pictures, "tables": self.tables, "key_value_items": [],
-               "form_items": [], "pages": {}}
-        return copy.deepcopy({"source": dict(SOURCE), "page_range": [1, 999], "parser": dict(PARSER),
-                              "summary": {"tables": []}, "document": doc})
+tmp = Path(tempfile.mkdtemp())
+(tmp / "acme.svd").write_text(XML, encoding="utf-8")
+sha = hashlib.sha256((tmp / "acme.svd").read_bytes()).hexdigest()
+src = {"id": "acme-svd", "vendor": "acme", "part": "ESP32-S3", "doc_type": "svd", "filename": "acme.svd",
+       "status": "ready", "url": "https://example.com/acme.svd", "sha256": sha}
+(tmp / "s.yaml").write_text(yaml.safe_dump({"documents": [src]}), encoding="utf-8")
+chunk = {"chunk_id": "c1", "doc_id": "d", "vendor": "v", "part": "ESP32-S3", "doc_type": "reference_manual",
+         "revision": "1", "page_start": 1, "page_end": 1, "section_path": ["1 FOO Registers"], "chunk_type": "register",
+         "text": "Register 1.1. FOO_CTRL_REG (0x0000)\n- FOO_ENA (R/W): x.", "embed_text": "x", "n_tokens": 3,
+         "oversize": False, "table_id": None, "register_name": "FOO_CTRL_REG", "register_address": "0x0000",
+         "source_sha256": "0" * 64, "parser_version": "p"}
+(tmp / "c.jsonl").write_text(json.dumps(chunk) + "\n", encoding="utf-8")
+dev = svd.load_svd(tmp / "acme.svd")
+regs = registers.build_registers(dev, source=dict(src))
+out = tmp / "out"
 
 
-def words(text):
-    return len(text.split())
-
-
-def chars4(text):
-    return len(text) // 4 + 1
-
-
-def invariants(chunks, count, max_tokens):
-    """Return a list of violation strings (empty = ok)."""
-    bad = []
-    for i, c in enumerate(chunks):
-        if c.n_tokens != count(c.embed_text):
-            bad.append(f"{c.chunk_id} n_tokens {c.n_tokens} != count {count(c.embed_text)}")
-        if c.oversize is not (c.n_tokens > max_tokens):
-            bad.append(f"{c.chunk_id} oversize={c.oversize} n={c.n_tokens} max={max_tokens}")
-        if c.section_path and c.embed_text != SEP.join([SOURCE["part"], SOURCE["doc_type"], *c.section_path]) + "\n" + c.text:
-            bad.append(f"{c.chunk_id} embed_text is not breadcrumb + text")
-        if not c.text.strip():
-            bad.append(f"{c.chunk_id} empty text")
-        for leak in ("#/texts/", "#/tables/", "#/pictures/", "#/groups/", "$ref"):
-            if leak in c.embed_text:
-                bad.append(f"{c.chunk_id} leaks {leak}")
-    ids = [c.chunk_id for c in chunks]
-    if len(set(ids)) != len(ids):
-        bad.append("duplicate chunk ids")
-    return bad
-
-
-# ---- probe
-import contextlib
-import io
-import json
-import tempfile
-from decimal import Decimal
-from fractions import Fraction
-
-
-class IntSub(int):
+class D(dict):
     pass
 
 
-BAD_NUM = [True, False, 1.0, 7.0, "7", None, b"7", Decimal(7), Fraction(7, 1), complex(7, 0), IntSub(7),
-           float("nan"), float("inf"), 0, -1, -7, [7], (7,)]
-d = Doc()
-d.heading("1 Intro", 1)
-d.text("Hello widget world. Second sentence here.", 1)
-d.table([["HdrA", "HdrB"], ["a1", "b1"], ["a2", "b2"]], 1, caption="Table 1. ACME map")
-W = d.wrapper()
-fails = []
-checked = 0
+STR_BAD = [None, 0, 1, True, False, 1.0, float("nan"), b"x", bytearray(b"x"), ["x"], ("x",), {"x": 1}]
+PATH_BAD = [0, 1, True, False, 1.5, None, b"p", ["p"], {"p": 1}]
+DICT_BAD = [None, [], (), "x", 1, True, 1.0, b"x"]
+LIST_BAD = ["c.jsonl", (), {"a": 1}, 1, True, b"x", [None], [1], [b"x"], [True]]
+calls = []
+for b in PATH_BAD:
+    calls.append(("load_svd", lambda b=b: svd.load_svd(b), True))
+for b in STR_BAD:
+    calls.append(("parse_number", lambda b=b: svd.parse_number(b), True))
+for b in DICT_BAD + [D()]:
+    calls.append(("build_registers.device", lambda b=b: registers.build_registers(b, source=dict(src)), False))
+for b in DICT_BAD:
+    calls.append(("build_registers.source", lambda b=b: registers.build_registers(dev, source=b), False))
+    calls.append(("crosscheck.registers", lambda b=b: registers.crosscheck(b, [chunk], part="ESP32-S3"), False))
+    calls.append(("lookup.registers", lambda b=b: registers.lookup(b, "FOO0", "CTRL"), False))
+for b in [None, "chunks", (chunk,), {"a": 1}, 1, True, [None], ["x"], [1], [[chunk]]]:
+    calls.append(("crosscheck.chunks", lambda b=b: registers.crosscheck(regs, b, part="ESP32-S3"), False))
+for b in STR_BAD:
+    calls.append(("crosscheck.part", lambda b=b: registers.crosscheck(regs, [chunk], part=b), False))
+    calls.append(("lookup.peripheral", lambda b=b: registers.lookup(regs, b, "CTRL"), False))
+    calls.append(("lookup.register", lambda b=b: registers.lookup(regs, "FOO0", b), False))
+    calls.append(("build_part.part", lambda b=b: registers.build_part(
+        b, sources_path=tmp / "s.yaml", raw_dir=tmp, chunk_paths=[tmp / "c.jsonl"], out_dir=out), False))
+for name in ("sources_path", "raw_dir", "out_dir"):
+    for b in PATH_BAD:
+        kw = {"sources_path": tmp / "s.yaml", "raw_dir": tmp, "chunk_paths": [tmp / "c.jsonl"], "out_dir": out}
+        kw[name] = b
+        calls.append((f"build_part.{name}", lambda kw=kw: registers.build_part("ESP32-S3", **kw), False))
+for b in LIST_BAD:
+    calls.append(("build_part.chunk_paths", lambda b=b: registers.build_part(
+        "ESP32-S3", sources_path=tmp / "s.yaml", raw_dir=tmp, chunk_paths=b, out_dir=out), False))
+built = []
 
 
-def expect_value_error(label, fn):
-    global checked
-    checked += 1
-    try:
-        fn()
-    except ValueError:
-        return
-    except Exception as exc:  # wrong exception class is a defect too
-        fails.append(f"{label}: {type(exc).__name__}")
-        return
-    fails.append(f"{label}: accepted")
+def _no_build(*a, **k):  # main() must refuse the argv before any build (and never touch the real data dirs)
+    built.append(a)
+    raise RuntimeError("build_part reached")
 
 
-for bad in BAD_NUM:
-    expect_value_error(f"chunk_document max_tokens={bad!r}",
-                       lambda: chunk.chunk_document(W, words, max_tokens=bad, target_tokens=1))
-    expect_value_error(f"chunk_document target_tokens={bad!r}",
-                       lambda: chunk.chunk_document(W, words, max_tokens=50, target_tokens=bad))
-for bad in [None, 0, "len", b"x", [words], 1.5]:
-    expect_value_error(f"chunk_document count_tokens={bad!r}",
-                       lambda: chunk.chunk_document(W, bad, max_tokens=50, target_tokens=10))
-for bad in [None, [], "{}", b"{}", 3, (1,), json.dumps(W)]:
-    expect_value_error(f"chunk_document wrapper={type(bad).__name__}",
-                       lambda: chunk.chunk_document(bad, words, max_tokens=50, target_tokens=10))
-expect_value_error("chunk_document target>max", lambda: chunk.chunk_document(W, words, max_tokens=5, target_tokens=6))
-for bad in [None, 1, 1.5, b"1 X", ["1 X"], ("1 X",)]:
-    expect_value_error(f"section_level({bad!r})", lambda: chunk.section_level(bad))
-for bad in [None, 1, b"BAAI/bge-small-en-v1.5", ["x"], True]:
-    expect_value_error(f"load_token_counter({bad!r})", lambda: chunk.load_token_counter(bad))
-
-with tempfile.TemporaryDirectory() as td:
-    tdp = Path(td)
-    src = tdp / "acme-um__p1-2.json"
-    src.write_text(json.dumps(W), encoding="utf-8")
-    out = tdp / "out"
-    for bad in BAD_NUM:
-        expect_value_error(f"chunk_file max_tokens={bad!r}",
-                           lambda: chunk.chunk_file(src, out_dir=out, count_tokens=words, max_tokens=bad, target_tokens=1))
-        expect_value_error(f"chunk_file target_tokens={bad!r}",
-                           lambda: chunk.chunk_file(src, out_dir=out, count_tokens=words, max_tokens=50, target_tokens=bad))
-    for bad in [0, "len", b"x", [words]]:
-        expect_value_error(f"chunk_file count_tokens={bad!r}",
-                           lambda: chunk.chunk_file(src, out_dir=out, count_tokens=bad))
-    for bad in [None, 3, 2.5, b"p.json", [str(src)]]:
-        expect_value_error(f"chunk_file parsed_path={bad!r}",
-                           lambda: chunk.chunk_file(bad, out_dir=out, count_tokens=words))
-    for bad in [3, b"out", [str(out)], None]:
-        expect_value_error(f"chunk_file out_dir={bad!r}",
-                           lambda: chunk.chunk_file(src, out_dir=bad, count_tokens=words))
-    if out.exists() and any(out.iterdir()):
-        fails.append("rejected chunk_file calls left files in out_dir")
-
-    # valid edges
-    try:
-        cs = chunk.chunk_document(W, words, max_tokens=1, target_tokens=1)
-        if not cs or not all(c.oversize for c in cs):
-            fails.append("max=target=1: expected all chunks oversize")
-        chunk.chunk_document(W, words, max_tokens=10**12, target_tokens=10**12)
-        chunk.chunk_document(W, words, max_tokens=40, target_tokens=40)
-        r1 = chunk.chunk_file(str(src), out_dir=str(tdp / "s"), count_tokens=words)
-        r2 = chunk.chunk_file(src, out_dir=tdp / "p", count_tokens=words)
-        if Path(r1.jsonl_path).read_bytes() != Path(r2.jsonl_path).read_bytes():
-            fails.append("str vs Path paths give different output")
-    except Exception as exc:
-        fails.append(f"valid edge raised {type(exc).__name__}: {exc}")
-
-    # CLI: budgets that are not whole numbers -> non-zero exit, nothing written
-    written = []
-    orig = chunk.chunk_file
-
-    def redirected(parsed_path, **kw):
-        kw["out_dir"] = tdp / "cli"
-        written.append(parsed_path)
-        return orig(parsed_path, **kw)
-
-    chunk.chunk_file = redirected
-    chunk.load_token_counter = lambda model_name=chunk.EMBED_MODEL: words
-    for flag, val in [("--max-tokens", "1.0"), ("--max-tokens", "true"), ("--max-tokens", ""), ("--max-tokens", "0"),
-                      ("--max-tokens", "-3"), ("--target-tokens", "2.5"), ("--target-tokens", "0"),
-                      ("--target-tokens", "600")]:
-        checked += 1
-        err = io.StringIO()
+for b in ["--part ESP32-S3", ("--part", "ESP32-S3"), 1, True, b"--all"]:
+    def _main(b=b):
+        real, registers.build_part = registers.build_part, _no_build
         try:
-            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-                code = chunk.main(["--parsed", str(src), flag, val])
-        except SystemExit as exc:
-            code = exc.code
-        if code in (0, None):
-            fails.append(f"CLI {flag} {val!r}: exit {code}")
-        if (tdp / "cli").exists() and any((tdp / "cli").iterdir()):
-            fails.append(f"CLI {flag} {val!r}: wrote output")
-            for f in (tdp / "cli").iterdir():
-                f.unlink()
-    chunk.chunk_file = orig
+            return registers.main(b)
+        finally:
+            registers.build_part = real
+    calls.append(("main.argv", _main, False))
 
-if fails:
-    print(f"DEFECT: {len(fails)}/{checked} L1 cases wrong, e.g. {fails[0]}")
+bad = []
+for name, fn, svd_ok in calls:
+    ok = (TypeError, ValueError) + ((svd.SvdError,) if svd_ok else ())
+    try:
+        res = fn()
+        if not (name == "main.argv" and res not in (0, None)):
+            bad.append((name, "accepted"))
+    except ok:
+        pass
+    except SystemExit as exc:
+        if name != "main.argv" or exc.code == 0:
+            bad.append((name, f"SystemExit {exc.code}"))
+    except Exception as exc:  # noqa: BLE001
+        bad.append((name, type(exc).__name__))
+    if out.exists() and any(out.rglob("*.json")):
+        bad.append((name, "wrote output"))
+        break
+if built:
+    bad.append(("main.argv", f"build reached {len(built)}x"))
+if bad:
+    print(f"DEFECT: {len(bad)}/{len(calls)} wrong-type calls not refused cleanly, e.g. {bad[:4]}")
     sys.exit(1)
-print(f"OK: {checked} wrong-type/value cases rejected with ValueError on every entry path; valid edges work")
+print(f"OK: {len(calls)} wrong-type calls refused with TypeError/ValueError, nothing written")
 sys.exit(0)

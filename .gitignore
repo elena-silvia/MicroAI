@@ -12,6 +12,9 @@ data/parsed/
 # Chunker output (re-creatable from data/parsed/)
 data/chunks/
 
+# Generated register data (re-creatable; committing it is decided at step 13). data/structured/.gitkeep stays tracked.
+data/structured/*/
+
 # Python
 __pycache__/
 *.py[cod]

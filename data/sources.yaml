@@ -83,3 +83,27 @@ documents:
     status: ready
     manual: true
     manual: true
+
+  # --- CMSIS-SVD register descriptions (exact register data; see ingest/registers.py) ---
+
+  - id: esp32s3-svd
+    vendor: espressif
+    part: ESP32-S3
+    doc_type: svd
+    revision: "SVD version 21"
+    url: https://raw.githubusercontent.com/espressif/svd/be20aa12560889d6125d144cdb48cf615ac17628/svd/esp32s3.svd   # Espressif svd repo, pinned commit, Apache-2.0
+    filename: esp32s3.svd
+    sha256: d7629249eba2ad660a960530d124966e9274c8228341380dd4102f251e879e17
+    status: ready
+    manual: true
+
+  - id: lpc55s69-svd
+    vendor: nxp
+    part: LPC55S69
+    doc_type: svd
+    revision: "SVD version 1.0 (LPC55S69_DFP pack)"
+    url: https://www.keil.arm.com/packs/lpc55s69_dfp-nxp   # CMSIS device pack, BSD-3-Clause; extract LPC55S69_cm33_core0.xml
+    filename: LPC55S69_cm33_core0.xml
+    sha256: c456f5dd73883f75d3eda2d25bb90808f7233cbf8b470e5b05dc4091eef2d995
+    status: ready
+    manual: true

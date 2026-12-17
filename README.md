@@ -79,3 +79,34 @@ Sample checks on the git-ignored parsed samples, and the real-tokenizer check (n
 python -m pytest -m samples
 python -m pytest -m integration tests/test_chunk_samples.py
 ```
+
+## Registers
+
+Exact register data comes from the vendors' CMSIS-SVD files (registered in `data/sources.yaml` as `doc_type: svd`, kept in git-ignored `data/raw/`, checksum-verified before parsing): ESP32-S3 `esp32s3.svd` (Espressif `svd` repo, version 21, Apache-2.0) and LPC55S69 `LPC55S69_cm33_core0.xml` (NXP LPC55S69_DFP CMSIS pack, BSD-3-Clause; download the pack manually and extract the core0 file). The PDF chunks (step above) add page citations and a cross-check.
+
+`python -m ingest.download` does not fetch the SVDs (their URLs are not PDFs); download them once by hand (PowerShell, from the repo root), then verify:
+
+```powershell
+# ESP32-S3: commit-pinned raw file from the Espressif svd repo
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/espressif/svd/be20aa12560889d6125d144cdb48cf615ac17628/svd/esp32s3.svd -OutFile data\raw\esp32s3.svd
+# LPC55S69: download the NXP LPC55S69_DFP pack from https://www.keil.arm.com/packs/lpc55s69_dfp-nxp,
+# rename the .pack file to .zip, extract it, and copy LPC55S69_cm33_core0.xml to data\raw\
+python -m ingest.download --verify
+```
+
+```bash
+python -m ingest.registers --part ESP32-S3                       # chunks: data/chunks/*.jsonl of that part
+python -m ingest.registers --all --chunks data/chunks/a.jsonl data/chunks/b.jsonl
+```
+
+Outputs go to `data/structured/<part>/`:
+- `registers.json`: `source` (SVD id, sha256, SVD version), `counts`, and every peripheral (`name`, `group`, `base_address`, `derived_from`, `description`, `registers`). A derived peripheral (e.g. `USART1` from `USART0`) holds no copied registers. Each register has `name`, `offset`, `size`, `access`, `reset_value`, `reset_mask`, `description`, `alternate_group`, `fields` and `citations` (doc_id, revision, pages, chunk_id). Each field has `name`, `bit_offset`, `bit_width`, `bits` (`"5:4"` or `"0"`), `access`, `reset` (its bits of the register reset; `null` outside the reset mask), `description`, `enums` and `modified_write_values`. Register-level numbers are `"0x…"` strings; bit positions, field resets and enum values are integers. Arrays are expanded (`KEY[%s]` → `KEY0…`); registers inside clusters are named `<CLUSTER><i>_<REG>` (e.g. `CHANNEL0_CFG`).
+- `crosscheck.json`: `counts` and one entry per SVD register with `status` `match`, `mismatch` (with `differences`: offset, missing/extra fields, NXP bits and per-field resets, ESP access codes), or `svd_only`; PDF register chunks with no SVD register are listed under `pdf_only`, those that fit several registers under `ambiguous` (never picked). Unknown ESP access codes are listed as `unmapped`, never counted as a mismatch.
+
+The report line per part: `<part>: peripherals=N registers=N fields=N match=a mismatch=b svd_only=c pdf_only=d ambiguous=e`. Exit codes: 0 ok, 1 SVD/checksum/input error, 2 usage. Unsupported SVD shapes (e.g. `derivedFrom` on registers, `bitRange`) fail loudly instead of being guessed. `ingest.registers.lookup(registers, "USART1", "CFG")` resolves derived peripherals and returns the register with its absolute `address`.
+
+Real-file checks (needs both SVDs in `data/raw/` and the parsed samples in `data/parsed/`):
+
+```bash
+python -m pytest -m samples tests/test_registers_samples.py
+```
