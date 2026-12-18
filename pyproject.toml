@@ -10,5 +10,6 @@ pythonpath = ["."]
 markers = [
     "integration: needs real Docling models and the PDFs in data/raw/ (laptop only); run with -m integration",
     "samples: needs the git-ignored parsed sample files in data/parsed/ (workspace + laptop); run with -m samples",
+    "model: needs FastEmbed models downloaded from Hugging Face (laptop only); run with -m model",
 ]
-addopts = "-m 'not integration and not samples'"
+addopts = "-m 'not integration and not samples and not model'"
