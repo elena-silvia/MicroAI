@@ -1,0 +1,12 @@
+# Local Qdrant server for development (step 6). Start: docker compose up -d qdrant
+# The local server has no API key, so the port is published on this machine only (127.0.0.1).
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+
+volumes:
+  qdrant_storage:

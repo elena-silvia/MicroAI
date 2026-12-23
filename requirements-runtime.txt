@@ -1,6 +1,9 @@
-# Runtime image (Docker / Hugging Face Space). Versions are pinned in step 7
-# after confirming the APIs against each library's docs.
-google-adk
-qdrant-client
-fastembed
-pyyaml
+# Runtime image (Docker / Hugging Face Space). Direct dependencies, pinned.
+google-adk==2.17.1
+qdrant-client==1.20.1
+fastembed==0.10.0
+PyYAML==6.0.3
+python-dotenv==1.2.3
+httpx==0.29.0
+numpy==2.5.3
+tokenizers==0.23.3

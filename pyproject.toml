@@ -11,5 +11,7 @@ markers = [
     "integration: needs real Docling models and the PDFs in data/raw/ (laptop only); run with -m integration",
     "samples: needs the git-ignored parsed sample files in data/parsed/ (workspace + laptop); run with -m samples",
     "model: needs FastEmbed models downloaded from Hugging Face (laptop only); run with -m model",
+    "qdrant: needs a running Qdrant server at QDRANT_URL (laptop, docker compose up -d qdrant); run with -m qdrant",
+    "gemini: calls the real Gemini API with the free key (laptop only); run with -m gemini",
 ]
-addopts = "-m 'not integration and not samples and not model'"
+addopts = "-m 'not integration and not samples and not model and not qdrant and not gemini'"

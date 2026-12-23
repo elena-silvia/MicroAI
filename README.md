@@ -4,7 +4,7 @@ An AI agent that helps engineers read microcontroller datasheets. It answers que
 
 **Stack:** Google ADK + Gemini · Qdrant hybrid search · FastEmbed · Docling · Docker · Hugging Face Spaces
 
-> Status: step 1 of Phase 1 (project skeleton). See `docs/plans/` for the full plan.
+> Status: Phase 1, step 7. Parsing, chunking, register extraction and the Qdrant index work; a demo ADK agent answers through Gemini. The real agent over the manuals comes next. See `docs/plans/` for the full plan.
 
 ## Project layout
 
@@ -28,7 +28,7 @@ cp .env.example .env               # fill in keys later
 pytest
 ```
 
-Runtime and ingestion dependencies are installed later, when their steps begin:
+`requirements-dev.txt` installs everything. The other two files are subsets of it:
 - `requirements-runtime.txt`: the app image
 - `requirements-ingest.txt`: laptop-only parsing, adds Docling
 
@@ -110,3 +110,35 @@ Real-file checks (needs both SVDs in `data/raw/` and the parsed samples in `data
 ```bash
 python -m pytest -m samples tests/test_registers_samples.py
 ```
+
+## Qdrant index
+
+Needs the chunk files in `data/chunks/`. The local server runs in Docker; the embedding models are downloaded on first use.
+
+```bash
+docker compose up -d qdrant
+python -m ingest.index --target local                          # index (--recreate rebuilds the collection)
+python -m ingest.index --target local --check                  # point count and vector config
+python -m ingest.index --target local --search "UART baud rate" --part LPC55S69
+```
+
+`local` uses `QDRANT_URL` (default `http://127.0.0.1:6333`). `--target cloud` uses `QDRANT_CLOUD_URL` and `QDRANT_CLOUD_API_KEY` from `.env`.
+
+## Hello agent
+
+A minimal Google ADK agent with one tool, used to check the Gemini setup. It does not search the manuals yet.
+
+```bash
+python -m agent.hello "Which chips do you support?"
+```
+
+It prints the answer, the tools used and the model. It reads `.env` from the current folder (variables that are already set win):
+
+| Setting | Meaning |
+|---------|---------|
+| `GEMINI_API_KEY` | Required. A free key from Google AI Studio. |
+| `GEMINI_MODEL` | Optional. Default `gemini-3.5-flash-lite`. `gemini-3.8-flash` can be set, but it is often overloaded on the free tier. |
+
+On the free tier, Google uses the data you send to Gemini (questions and answers) to improve its products. Do not send anything private.
+
+The real-model test (laptop, needs the key): `python -m pytest -q -m gemini`.
